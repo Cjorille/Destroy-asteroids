@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asteroid Bomb Calibrator</title>
+<style>
+:root{--bg:#e6edf5;--fg:#12203a;--mut:#4d5d78;--acc:#c2410c;--card:#f7fafd;--line:#b9c6d8;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#11142a;--fg:#ece7d6;--mut:#9aa3c0;--acc:#ffb347;--card:#1a1e3a;--line:#323a66;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;min-height:100vh}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:2rem;font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.top{display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:.9rem;margin-bottom:10px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stats b{display:block;font-size:1.5rem;font-weight:800;color:var(--acc)}
+.stats span{color:var(--mut);font-size:.85rem}
+.sky{height:70px;position:relative;overflow:hidden;border-radius:10px;border:1px solid var(--line);margin-bottom:14px}
+.rock{position:absolute;font-size:28px;left:6%;top:20px;animation:fall 3s ease-in forwards}
+.earth{position:absolute;right:6%;top:14px;font-size:38px}
+@keyframes fall{to{left:70%}}
+@media (prefers-reduced-motion:reduce){.rock{animation:none;left:40%}}
+label{display:block;font-weight:600;margin-bottom:6px}
+.row{display:flex;gap:8px;align-items:center}
+input[type=text]{flex:1;min-width:0;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.unit{color:var(--mut)}
+button{font:inherit;font-weight:700;padding:12px 18px;border-radius:10px;border:0;background:var(--acc);color:var(--bg);cursor:pointer;width:100%;margin-top:12px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{color:var(--mut);font-size:.85rem;margin:8px 0 0}
+.res h2{font-size:1.9rem;margin:0 0 6px;font-weight:800}
+#detail,#final{white-space:pre-line}
+.rip{color:#d64545}.ok{color:#2f9e63}.warn{color:var(--acc)}
+.hide{display:none!important}
+.bt{margin:0;font-size:1.3rem;font-weight:800}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.ctl{margin-bottom:12px}
+.cl{display:block;font-weight:600;margin-bottom:6px}
+button.st{width:auto;margin:0;padding:10px 14px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+button.st:disabled{opacity:.35;cursor:default}
+button.st.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.mode{margin-bottom:14px;flex-wrap:wrap}
+.mid{flex:1;text-align:center;min-width:0}
+.mid b{display:block;font-size:1.15rem}
+.mid small,.tot small{color:var(--mut)}
+.tot{border-top:1px solid var(--line);padding-top:12px;text-align:center;font-size:1.25rem;font-weight:800;color:var(--acc)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal-box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:520px;width:100%}
+.modal-box p{white-space:pre-line;margin:0 0 4px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Asteroid Bomb Calibrator</h1>
+  <p class="sub">An asteroid is inbound. Pick a bomb yield that destroys it, and no more.</p>
+
+  <div class="row mode" role="group" aria-label="Game mode">
+    <button class="st on" id="mn" aria-pressed="true">Normal</button>
+    <button class="st" id="mb" aria-pressed="false">Blind</button>
+    <button class="st" id="mc" aria-pressed="false">Clueless genius</button>
+  </div>
+
+  <div class="card">
+    <div class="top"><span id="round">Round 1 of 5</span><span id="timer">Time: 3:20</span><span id="score">Score: 0</span></div>
+    <div class="sky" aria-hidden="true"><span class="rock" id="rock">☄️</span><span class="earth">🌍</span></div>
+    <div id="pic" class="hide"></div>
+    <div class="stats">
+      <div><b id="mass">–</b><span id="mlab">Mass</span></div>
+      <div><b id="speed">–</b><span id="slab">Speed</span></div>
+    </div>
+  </div>
+
+  <div class="card" id="play">
+    <div class="head"><h2 class="bt">Create your bomb</h2><button class="st" id="hintBtn">Hint</button></div>
+    <div class="ctl"><span class="cl">Power level</span>
+      <div class="row">
+        <button class="st" id="tdn" aria-label="Lower power level">−</button>
+        <div class="mid"><b id="tname"></b><small id="tj"></small></div>
+        <button class="st" id="tup" aria-label="Raise power level">+</button>
+      </div>
+    </div>
+    <div class="ctl"><span class="cl">How many</span>
+      <div class="row">
+        <button class="st" id="cm10">−10</button><button class="st" id="cm1">−1</button>
+        <div class="mid"><b id="cnt">1</b></div>
+        <button class="st" id="cp1">+1</button><button class="st" id="cp10">+10</button>
+      </div>
+    </div>
+    <div class="ctl"><label class="cl" for="jin">Or type an exact yield in joules</label>
+      <div class="row"><input type="text" id="jin" inputmode="decimal" placeholder="e.g. 2.5e20" autocomplete="off"><span class="unit">J</span></div>
+      <p class="note">Typing here overrides the buttons above. Press any button to go back to them.</p>
+    </div>
+    <div class="tot"><span id="total"></span><br><small id="totj"></small></div>
+    <button id="fire">Detonate</button>
+  </div>
+
+  <div class="card res hide" id="res" role="status" aria-live="polite">
+    <h2 id="verdict"></h2>
+    <p id="detail"></p>
+    <button id="next">Next asteroid</button>
+  </div>
+
+  <div class="card hide" id="end">
+    <h2 class="bt">Game over</h2>
+    <p id="final"></p>
+    <button id="again">Play again</button>
+  </div>
+</main>
+
+<div class="modal hide" id="hintModal" role="dialog" aria-modal="true" aria-label="Formula hint">
+  <div class="modal-box">
+    <p id="hintBody"></p>
+    <button id="hintClose">Close</button>
+  </div>
+</div>
+
+<script>
+// If anything goes wrong, show the error on the page instead of failing silently.
+window.onerror = function (msg, src, line) {
+  document.body.insertAdjacentHTML("afterbegin",
+    '<pre style="background:#fde8e8;color:#8a1c1c;padding:10px;margin:0;white-space:pre-wrap">JavaScript error: ' + msg + ' (line ' + line + ')</pre>');
+};
+</script>
+<script>
+(function () {
+  "use strict";
+
+  var BIND = 2.24e32;     // Earth's binding energy, joules
+  var EARTH = 5.972e24;   // Earth's mass, kg
+  var ROUNDS = 5;
+  var ROUND_TIME = 200;   // seconds you get for each asteroid
+
+  var TIERS = [
+    ["Punch", 50], ["Rifle bullet", 3.5e3], ["Stick of dynamite", 2.1e6],
+    ["Lightning bolt", 1e9], ["MOAB bomb", 4.6e10], ["Hiroshima bomb", 6.3e13],
+    ["1-megaton H-bomb", 4.184e15], ["Tsar Bomba", 2.1e17],
+    ["Krakatoa eruption", 8.4e17], ["Gigaton blast", 4.184e18],
+    ["Teraton blast", 4.184e21], ["Dinosaur-killer impact", 4.2e23],
+    ["Sun’s output, 1 second", 3.8e26], ["Sun’s output, 1 minute", 2.3e28],
+    ["Sun’s output, 1 hour", 1.4e30], ["Sun’s output, 1 day", 3.3e31],
+    ["Earth’s binding energy", 2.25e32]
+  ];
+  var REFS = [
+    ["a cheetah’s speed", 33], ["a passenger jet’s speed", 250],
+    ["the speed of sound", 343], ["a rifle bullet’s speed", 900]
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var mode = "n";            // n = normal, b = blind, g = clueless genius
+  var round = 0, total = 0, A = null;
+  var ti = 5, cnt = 1, man = null;
+  var running = false, gameOver = false, locked = false, deadline = 0, timerId = null;
+
+  // ---------- formatting ----------
+
+  function sup(n) {
+    return String(n).split("").map(function (c) {
+      return "⁰¹²³⁴⁵⁶⁷⁸⁹⁻"["0123456789-".indexOf(c)];
+    }).join("");
+  }
+  function fmt(x) {
+    if (x === 0) return "0";
+    var e = Math.floor(Math.log10(Math.abs(x))), m = x / Math.pow(10, e);
+    if (e >= -2 && e <= 4) return String(+x.toPrecision(3));
+    return m.toFixed(2) + " × 10" + sup(e);
+  }
+  function pct(r) { return r >= 100 ? fmt(r) + "×" : (r * 100).toFixed(0) + "%"; }
+  function parseJ(s) {
+    var n = parseFloat(String(s).replace(/[,\s]/g, "").replace(/[x×*]10\^?/i, "e"));
+    return isFinite(n) && n > 0 ? n : null;
+  }
+
+  // ---------- asteroid ----------
+
+  function newAsteroid() {
+    var d = Math.pow(10, 1 + Math.random() * 3.2);        // diameter, 10 m to ~16 km
+    var m = 2500 * Math.PI / 6 * d * d * d;               // rock density 2500 kg/m³
+    var v = (11 + Math.random() * 19) * 1000;             // 11 to 30 km/s, in m/s
+    var shape = [];
+    for (var i = 0; i < 16; i++) shape.push(0.86 + Math.random() * 0.14);
+    return {
+      d: d, m: m, v: v, need: 0.5 * m * v * v,            // need is in joules
+      ref: REFS[Math.floor(Math.random() * REFS.length)], shape: shape
+    };
+  }
+
+  function drawPic() {
+    var k = Math.round(-Math.log10(A.d / 12742e3));
+    var barM = 12742e3 * Math.pow(10, -k);
+    var r = 35 * A.d / barM, cx = 200, cy = 118, n = A.shape.length;
+    var pts = A.shape.map(function (s, i) {
+      var a = i / n * 2 * Math.PI;
+      return (cx + r * s * Math.cos(a)).toFixed(1) + "," + (cy + r * s * Math.sin(a)).toFixed(1);
+    }).join(" ");
+    $("pic").innerHTML =
+      '<svg viewBox="0 0 400 262" role="img" aria-label="An asteroid next to a scale bar" style="width:100%;height:auto;display:block">' +
+      '<circle cx="34" cy="34" r="22" fill="var(--acc)" opacity=".85"/>' +
+      '<text x="34" y="72" text-anchor="middle" font-size="12" fill="var(--mut)">Earth</text>' +
+      '<polygon points="' + pts + '" fill="var(--mut)" stroke="var(--fg)" stroke-width="2" stroke-linejoin="round"/>' +
+      '<circle cx="' + (cx - r * .3) + '" cy="' + (cy - r * .2) + '" r="' + r * .16 + '" fill="var(--bg)" opacity=".35"/>' +
+      '<circle cx="' + (cx + r * .25) + '" cy="' + (cy + r * .3) + '" r="' + r * .11 + '" fill="var(--bg)" opacity=".35"/>' +
+      '<path d="M165 240H235M165 233V247M235 233V247" stroke="var(--acc)" stroke-width="4" fill="none"/>' +
+      '<text x="200" y="258" text-anchor="middle" font-size="13" fill="var(--fg)">bar = 1 / 10' + sup(k) + ' of Earth’s width</text>' +
+      '</svg>';
+  }
+
+  function renderInfo() {
+    $("round").textContent = "Round " + Math.min(round + 1, ROUNDS) + " of " + ROUNDS;
+    $("score").textContent = "Score: " + total;
+    $("pic").classList.toggle("hide", mode !== "g");
+    if (mode === "g") {
+      drawPic();
+      $("mass").textContent = "?"; $("mlab").textContent = "Mass (from the picture)";
+      $("speed").textContent = (A.v / 1000).toFixed(1) + " km/s"; $("slab").textContent = "Speed";
+    } else if (mode === "b") {
+      var sr = +(A.v / A.ref[1]).toPrecision(2), mr = +(EARTH / A.m).toPrecision(2);
+      $("mass").textContent = "1 / (" + fmt(mr) + ")"; $("mlab").textContent = "of Earth’s mass";
+      $("speed").textContent = sr + " ×"; $("slab").textContent = A.ref[0];
+    } else {
+      $("mass").textContent = fmt(A.m) + " kg"; $("mlab").textContent = "Mass";
+      $("speed").textContent = (A.v / 1000).toFixed(1) + " km/s"; $("slab").textContent = "Speed";
+    }
+  }
+
+  // ---------- bomb controls ----------
+
+  function bombJ() { return man !== null ? man : cnt * TIERS[ti][1]; }
+
+  function drawBomb() {
+    var t = TIERS[ti];
+    $("tname").textContent = t[0];
+    $("tj").textContent = fmt(t[1]) + " J each";
+    $("cnt").textContent = cnt;
+    $("total").textContent = man !== null ? "Custom bomb" : cnt + " × " + t[0];
+    $("totj").textContent = fmt(bombJ()) + " joules";
+    $("tdn").disabled = ti === 0;
+    $("tup").disabled = ti === TIERS.length - 1;
+    $("cm1").disabled = $("cm10").disabled = cnt <= 1;
+  }
+  function hook(id, f) {
+    $(id).addEventListener("click", function () { man = null; $("jin").value = ""; f(); drawBomb(); });
+  }
+  hook("tdn", function () { ti = Math.max(0, ti - 1); });
+  hook("tup", function () { ti = Math.min(TIERS.length - 1, ti + 1); });
+  hook("cm10", function () { cnt = Math.max(1, cnt - 10); });
+  hook("cm1", function () { cnt = Math.max(1, cnt - 1); });
+  hook("cp1", function () { cnt += 1; });
+  hook("cp10", function () { cnt += 10; });
+  $("jin").addEventListener("input", function () { man = parseJ(this.value); drawBomb(); });
+
+  // ---------- timer ----------
+
+  function tick() {
+    var left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    $("timer").textContent = "Time: " + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
+    if (running && left <= 0) timeUp();
+  }
+  function startTimer() {
+    deadline = Date.now() + ROUND_TIME * 1000;
+    running = true;
+    clearInterval(timerId);
+    timerId = setInterval(tick, 250);
+    tick();
+  }
+  function stopTimer() { running = false; clearInterval(timerId); }
+
+  // ---------- hint pop-up ----------
+
+  function hintText() {
+    if (mode === "g") return "Clueless genius formula\n\n" +
+      "1. Earth is 12,742 km wide, so the bar = 12,742 km ÷ 10ᵏ\n" +
+      "2. diameter = bar length × (rock width ÷ bar width)\n" +
+      "3. mass = 2500 × (π ÷ 6) × diameter³   (kg, diameter in metres)\n" +
+      "4. energy = ½ × mass × speed²   (joules, speed in m/s)";
+    if (mode === "b") return "Blind mode formula\n\n" +
+      "1. mass = Earth’s mass ÷ the number shown   (Earth = 5.972 × 10²⁴ kg)\n" +
+      "2. speed = the multiple × the reference speed\n" +
+      "    (cheetah 33, passenger jet 250, sound 343, rifle bullet 900 m/s)\n" +
+      "3. energy = ½ × mass × speed²   (joules)";
+    return "Formula\n\n" +
+      "energy = ½ × mass × speed²\n" +
+      "mass in kg, speed in m/s, energy in joules\n\n" +
+      "The speed is shown in km/s, so multiply it by 1000 first.\n" +
+      "1 megaton = 4.184 × 10¹⁵ joules.";
+  }
+  function openHint() { $("hintBody").textContent = hintText(); $("hintModal").classList.remove("hide"); $("hintClose").focus(); }
+  function closeHint() { $("hintModal").classList.add("hide"); }
+  $("hintBtn").addEventListener("click", openHint);
+  $("hintClose").addEventListener("click", closeHint);
+  $("hintModal").addEventListener("click", function (e) { if (e.target === this) closeHint(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeHint(); });
+
+  // ---------- game flow ----------
+
+  function judge(y) {
+    var r = y / A.need, lg = Math.log10(r);
+    if (y >= BIND) return { v: "Congratulations!! U also wiped out the earth", c: "rip", p: 0 };
+    if (r < 0.5) return { v: "RIP", c: "rip", p: 0 };
+    if (r < 0.9) return { v: "Survived", c: "warn", p: Math.round(600 - (0.9 - r) * 500) };
+    if (r <= 1.15) return { v: "Bangg", c: "ok", p: 1000 - Math.round(Math.abs(lg) * 1000) };
+    if (r <= 2) return { v: "Overkill but ok", c: "ok", p: Math.round(850 - (r - 1.15) * 300) };
+    return { v: "Too much", c: "warn", p: Math.max(20, Math.round(300 - lg * 60)) };
+  }
+
+  function trueValues() {
+    return mode === "n" ? "" : "\nTrue values: " + fmt(A.m) + " kg at " + (A.v / 1000).toFixed(1) + " km/s";
+  }
+
+  function showResult(verdict, cls, detail) {
+    $("verdict").textContent = verdict;
+    $("verdict").className = cls;
+    $("detail").textContent = detail;
+    $("score").textContent = "Score: " + total;
+    $("play").classList.add("hide");
+    $("res").classList.remove("hide");
+    $("next").textContent = round + 1 >= ROUNDS ? "See final score" : "Next asteroid";
+  }
+
+  function show() {
+    A = newAsteroid();
+    locked = false;
+    $("play").classList.remove("hide");
+    $("res").classList.add("hide");
+    ti = 5; cnt = 1; man = null; $("jin").value = "";
+    renderInfo();
+    drawBomb();
+    closeHint();
+    var r = $("rock"); r.style.animation = "none"; void r.offsetWidth; r.style.animation = "";
+    startTimer();
+  }
+
+  function fire() {
+    if (locked || !running) return;
+    locked = true;
+    stopTimer();
+    var y = bombJ(), j = judge(y);
+    total += j.p;
+    showResult(j.v, j.c,
+      "Asteroid energy: " + fmt(A.need) + " J\n" +
+      "Your bomb: " + fmt(y) + " J (" + pct(y / A.need) + ")\n" +
+      "+" + j.p + " points" + trueValues());
+  }
+
+  // the timer ran out before you detonated: the asteroid hits, 0 points
+  function timeUp() {
+    if (locked) return;
+    locked = true;
+    stopTimer();
+    closeHint();
+    showResult("Time’s up!", "rip",
+      "The asteroid hit before you detonated.\n" +
+      "Asteroid energy: " + fmt(A.need) + " J\n+0 points" + trueValues());
+  }
+
+  function setMode(m) {
+    mode = m;
+    [["mn", "n"], ["mb", "b"], ["mc", "g"]].forEach(function (p) {
+      var on = p[1] === m;
+      $(p[0]).classList.toggle("on", on);
+      $(p[0]).setAttribute("aria-pressed", String(on));
+    });
+    closeHint();
+    renderInfo();
+  }
+
+  $("mn").addEventListener("click", function () { setMode("n"); });
+  $("mb").addEventListener("click", function () { setMode("b"); });
+  $("mc").addEventListener("click", function () { setMode("g"); });
+  $("fire").addEventListener("click", fire);
+
+  $("next").addEventListener("click", function () {
+    round++;
+    if (round >= ROUNDS) {
+      gameOver = true;
+      $("res").classList.add("hide");
+      $("end").classList.remove("hide");
+      var g = total >= 4000 ? "Planetary defense legend." : total >= 2500 ? "Solid work. Earth is still here." : "The dinosaurs would like a word.";
+      $("final").textContent = "Final score: " + total + " out of " + ROUNDS * 1000 + ". " + g;
+      $("timer").textContent = "Time: –";
+    } else show();
+  });
+
+  $("again").addEventListener("click", function () {
+    round = 0; total = 0; gameOver = false;
+    $("end").classList.add("hide");
+    show();
+  });
+
+  show();
+})();
+</script>
+</body>
+</html>
